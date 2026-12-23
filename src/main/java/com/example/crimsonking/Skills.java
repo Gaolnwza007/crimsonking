@@ -122,6 +122,9 @@ public class Skills {
         ULTIMATE.put(p.getUUID(), age + 1);
         ServerLevel level = p.serverLevel();
         Vec3 c = p.position();
+        if (age % 4 == 0) circle(level, c, 11, age * 0.04);
+        if (age >= 20 && age < 50 && age % 2 == 0) orb(level, c.add(0, 5.5, 0), 0.4 + (age - 20) * 0.07, age);
+        if (age >= 50 && age % 15 == 8) crescent(level, c.add(0, 1.5, 0), 9, age);
         if (age < 50) {
             // ชาร์จ: เกลียวพลังและสายฟ้ารอบตัว
             for (int i = 0; i < 6; i++) {
@@ -193,6 +196,47 @@ public class Skills {
             ServerLevel l, T particle, Vec3 v, int count, double spread) {
         for (ServerPlayer viewer : l.players())
             l.sendParticles(viewer, particle, true, v.x, v.y, v.z, count, spread, spread, spread, 0);
+    }
+
+    // วงเวท: วงซ้อนสามชั้น + ดาวหกแฉกหมุน
+    private static void circle(ServerLevel l, Vec3 c, double r, double spin) {
+        Vec3 base = c.add(0, 0.15, 0);
+        for (int a = 0; a < 360; a += 8) {
+            double t = Math.toRadians(a);
+            for (double k : new double[]{1, 0.9, 0.45})
+                dust(l, RED, base.add(Math.cos(t) * r * k, 0, Math.sin(t) * r * k), 1, 0);
+        }
+        for (int i = 0; i < 6; i++) {
+            double a = spin + i * Math.PI / 3, b = a + Math.PI * 2 / 3;
+            Vec3 from = base.add(Math.cos(a) * r * 0.9, 0, Math.sin(a) * r * 0.9);
+            Vec3 to = base.add(Math.cos(b) * r * 0.9, 0, Math.sin(b) * r * 0.9);
+            for (int j = 0; j < 14; j++) dust(l, j % 3 == 0 ? WHITE : RED, from.lerp(to, j / 14.0), 1, 0);
+        }
+    }
+
+    // ลูกพลังแกนดำ มีวงแหวนเอียงหมุนรอบ
+    private static void orb(ServerLevel l, Vec3 c, double r, int age) {
+        dust(l, BLACK, c, 30, r * 0.35);
+        for (int ring = 0; ring < 3; ring++) {
+            double tilt = ring * Math.PI / 3 + age * 0.06;
+            for (int a = 0; a < 360; a += 15) {
+                double t = Math.toRadians(a) + age * 0.2;
+                double x = Math.cos(t) * r, z = Math.sin(t) * r;
+                dust(l, ring == 0 ? WHITE : RED, c.add(x, z * Math.sin(tilt), z * Math.cos(tilt)), 1, 0);
+            }
+        }
+    }
+
+    // คมดาบเสี้ยวยักษ์กวาดรอบตัว
+    private static void crescent(ServerLevel l, Vec3 c, double r, int age) {
+        double start = age * 0.9;
+        for (int i = 0; i <= 60; i++) {
+            double t = start + i * 0.06, width = Math.sin(Math.PI * i / 60.0);
+            for (int j = 0; j < 4; j++) {
+                double k = r - j * width * 0.5;
+                dust(l, j == 0 ? WHITE : RED, c.add(Math.cos(t) * k, Math.sin(i * 0.05) * 2, Math.sin(t) * k), 1, 0.05);
+            }
+        }
     }
 
     // เส้นสายฟ้าหยักๆ แกนขาว ขอบแดง แตกกิ่งดำ

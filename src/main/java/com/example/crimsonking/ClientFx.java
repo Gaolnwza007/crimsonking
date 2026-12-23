@@ -49,12 +49,13 @@ public class ClientFx {
 
     // มุมกล้อง 3 ช็อต: ซูมหน้า -> หมุนรอบ -> ถอยมุมสูง
     private static void move(Minecraft mc) {
-        Vec3 look = mc.player.position().add(0, 1.3, 0);
+        Vec3 look = mc.player.position().add(0, age < 25 ? 1.0 : age < 80 ? 2.0 : 1.3, 0);
         double front = Math.toRadians(mc.player.getYRot() + 90);
         double angle, dist, height;
-        if (age < 35) { angle = front; dist = 4.5 - age * 0.06; height = -0.4; }
-        else if (age < 75) { angle = front + (age - 35) * 0.08; dist = 6; height = 1.2; }
-        else { double t = Math.min(1, (age - 75) / 30.0); angle = front + 3.2; dist = 8 + t * 16; height = 3 + t * 12; }
+        if (age < 25) { angle = front + 0.7 - age * 0.012; dist = 1.7; height = 0.1; }          // โคลสอัพดาบ
+        else if (age < 50) { angle = front; dist = 4 + (age - 25) * 0.22; height = -0.7; }       // มุมเสย เห็นลูกพลัง
+        else if (age < 80) { angle = front + (age - 50) * 0.07; dist = 10; height = 2.5; }       // หมุนรอบ
+        else { double t = Math.min(1, (age - 80) / 30.0); angle = front + 2.1; dist = 10 + t * 16; height = 4 + t * 14; }
         Vec3 want = look.add(Math.cos(angle) * dist, height, Math.sin(angle) * dist);
         HitResult hit = mc.level.clip(new ClipContext(look, want, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, mc.player));
         if (hit.getType() != HitResult.Type.MISS) want = look.add(hit.getLocation().subtract(look).scale(0.85));
@@ -113,6 +114,7 @@ public class ClientFx {
         int w = g.guiWidth(), h = g.guiHeight();
         if (shake > 0) g.fill(0, 0, w, h, (Math.min(shake, 12) * 8) << 24 | 0x99001A);
         if (camera == null) return;
+        if (age > 25) g.fill(0, 0, w, h, Math.min(90, (age - 25) * 6) << 24 | 0x2A0006); // ย้อมฉากแดงเข้ม
         int bar = Math.min(h / 8, age * 4);
         g.fill(0, 0, w, bar, 0xFF000000);
         g.fill(0, h - bar, w, h, 0xFF000000);
