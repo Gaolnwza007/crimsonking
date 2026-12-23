@@ -30,5 +30,6 @@ public class CrimsonKing {
             if (e.getTabKey() == CreativeModeTabs.COMBAT) e.accept(SWORD);
         });
         NET.registerMessage(0, SkillPacket.class, SkillPacket::encode, SkillPacket::decode, SkillPacket::handle);
+        NET.registerMessage(1, FxPacket.class, FxPacket::encode, FxPacket::decode, FxPacket::handle);
     }
 }

@@ -27,6 +27,7 @@ public class Skills {
     // คูลดาวน์ (tick) ของ Z, X, C : 20 tick = 1 วินาที
     private static final int[] COOLDOWN = {300, 160, 1200};
     private static final Map<String, Long> READY = new HashMap<>();
+    private static final Map<UUID, Integer> KNEELING = new HashMap<>();
     private static final Map<UUID, Integer> ULTIMATE = new HashMap<>(); // อายุท่าอันติ
 
     private static final DustParticleOptions RED = new DustParticleOptions(new Vector3f(1F, 0F, 0.12F), 1.8F);
@@ -49,7 +50,9 @@ public class Skills {
         else if (skill == 1) slash(p);
         else {
             ULTIMATE.put(p.getUUID(), 0);
-            buff(p, MobEffects.DAMAGE_RESISTANCE, 80, 3);
+            buff(p, MobEffects.DAMAGE_RESISTANCE, 140, 4);
+            send(p, new FxPacket(1, 125, new int[0]));
+            Effek.play(p.serverLevel(), "charge", p.position(), 2F);
             sound(p, SoundEvents.WARDEN_SONIC_CHARGE, 0.8F);
         }
     }
@@ -57,7 +60,8 @@ public class Skills {
     // Z: คลื่นกดดัน ดีบัฟรอบตัว 12 บล็อก
     private static void roar(ServerPlayer p) {
         ServerLevel level = p.serverLevel();
-        for (int r = 2; r <= 12; r += 2)
+        Effek.play(level, "roar", p.position(), 3F);
+        for (int r = 2; r <= 20; r += 2)
             for (int a = 0; a < 360; a += 10) {
                 double x = p.getX() + Math.cos(Math.toRadians(a)) * r;
                 double z = p.getZ() + Math.sin(Math.toRadians(a)) * r;
@@ -65,7 +69,7 @@ public class Skills {
             }
         for (int i = 0; i < 8; i++)
             bolt(level, p.position().add(0, 1, 0), around(p.position(), level.random, 7, 3));
-        for (LivingEntity t : targets(p, p.position(), 12)) {
+        for (LivingEntity t : targets(p, p.position(), 20)) {
             buff(t, MobEffects.MOVEMENT_SLOWDOWN, 160, 4);
             buff(t, MobEffects.WEAKNESS, 200, 2);
             buff(t, MobEffects.DIG_SLOWDOWN, 200, 2);
@@ -73,6 +77,14 @@ public class Skills {
             buff(t, MobEffects.DARKNESS, 100, 0);
             if (t instanceof Mob mob) mob.setTarget(null);
         }
+        List<LivingEntity> down = targets(p, p.position(), 20);
+        for (LivingEntity t : down) KNEELING.put(t.getUUID(), p.server.getTickCount() + 100);
+        int[] ids = down.stream().mapToInt(Entity::getId).toArray();
+        for (ServerPlayer viewer : p.serverLevel().players())
+            if (viewer.distanceToSqr(p) < 96 * 96) {
+                send(viewer, new FxPacket(0, 100, ids));
+                send(viewer, new FxPacket(2, 14, new int[0]));
+            }
         sound(p, SoundEvents.ENDER_DRAGON_GROWL, 0.7F);
     }
 
@@ -81,6 +93,7 @@ public class Skills {
         ServerLevel level = p.serverLevel();
         Vec3 look = p.getLookAngle(), from = p.getEyePosition().add(0, -0.4, 0);
         Set<LivingEntity> hit = new HashSet<>();
+        Effek.play(level, "slash", from.add(look.scale(3)), 2F);
         for (int i = 1; i <= 16; i++) {
             Vec3 point = from.add(look.scale(i));
             if (!level.getBlockState(net.minecraft.core.BlockPos.containing(point)).getCollisionShape(level,
@@ -105,38 +118,81 @@ public class Skills {
         if (e.phase != TickEvent.Phase.END || !(e.player instanceof ServerPlayer p)) return;
         Integer age = ULTIMATE.get(p.getUUID());
         if (age == null) return;
-        if (!p.isAlive() || age > 90) { ULTIMATE.remove(p.getUUID()); return; }
+        if (!p.isAlive() || age > 120) { ULTIMATE.remove(p.getUUID()); return; }
         ULTIMATE.put(p.getUUID(), age + 1);
         ServerLevel level = p.serverLevel();
         Vec3 c = p.position();
-        if (age < 40) {
-            for (int i = 0; i < 4; i++)
-                bolt(level, c.add(0, 1, 0), around(c.add(0, 1, 0), level.random, 3, 4));
-            dust(level, BLACK, c.add(0, 1, 0), 20, 0.8);
+        if (age < 50) {
+            // ชาร์จ: เกลียวพลังและสายฟ้ารอบตัว
+            for (int i = 0; i < 6; i++) {
+                double a = age * 0.35 + i * Math.PI / 3, r = 3.5 - age * 0.05;
+                dust(level, i % 2 == 0 ? RED : BLACK, c.add(Math.cos(a) * r, age * 0.08, Math.sin(a) * r), 4, 0.1);
+            }
+            for (int i = 0; i < 3; i++)
+                bolt(level, c.add(0, 1, 0), around(c.add(0, 1.5, 0), level.random, 4, 3));
+            if (age % 12 == 0) sound(p, SoundEvents.WARDEN_HEARTBEAT, 0.6F);
             return;
         }
-        if ((age - 40) % 10 != 0) return;
-        for (int i = 0; i < 16; i++) {
-            Vec3 ground = around(c, level.random, 18, 1);
-            bolt(level, ground.add(0, 14, 0), ground);
+        // คลื่นกระแทกวงแหวนขยายออกถึง 50 บล็อก
+        double radius = (age - 50) * 0.8;
+        if (radius <= 50 && age % 2 == 0)
+            for (int a = 0; a < 360; a += 5) {
+                Vec3 v = c.add(Math.cos(Math.toRadians(a)) * radius, 0.5, Math.sin(Math.toRadians(a)) * radius);
+                dust(level, a % 10 == 0 ? RED : BLACK, v, 2, 0.4);
+            }
+        if ((age - 50) % 15 != 0) return;
+        Effek.play(level, "ultimate", c, 6F);
+        // เสาแสงกลางวง
+        for (double y = 0; y < 30; y += 0.5) dust(level, y % 1 == 0 ? WHITE : RED, c.add(0, y, 0), 4, 0.5);
+        for (int i = 0; i < 18; i++) {
+            Vec3 ground = around(c, level.random, 45, 1);
+            bolt(level, ground.add(0, 18, 0), ground);
         }
-        for (int i = 0; i < 4; i++) {
-            Vec3 v = around(c, level.random, 14, 1);
-            level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, v.x, v.y, v.z, 1, 0, 0, 0, 0);
+        for (int i = 0; i < 6; i++) {
+            Vec3 v = around(c, level.random, 35, 1);
+            show(level, ParticleTypes.EXPLOSION_EMITTER, v, 1, 0);
         }
-        for (LivingEntity t : targets(p, c, 20)) {
-            LightningBolt l = EntityType.LIGHTNING_BOLT.create(level);
+        int strikes = 0;
+        for (LivingEntity t : targets(p, c, 50)) {
+            LightningBolt l = strikes++ < 40 ? EntityType.LIGHTNING_BOLT.create(level) : null;
             if (l != null) {
                 l.moveTo(t.position());
-                l.setVisualOnly(true); // ไม่ติดไฟ ไม่ทำลายของ
+                l.setVisualOnly(true);
                 level.addFreshEntity(l);
             }
             damage(p, t, 60F);
             t.setDeltaMovement(t.getDeltaMovement().add(0, 0.6, 0));
             t.hurtMarked = true;
         }
+        for (ServerPlayer viewer : level.players())
+            if (viewer.distanceToSqr(p) < 96 * 96) send(viewer, new FxPacket(2, 14, new int[0]));
         sound(p, SoundEvents.LIGHTNING_BOLT_THUNDER, 0.8F);
         sound(p, SoundEvents.GENERIC_EXPLODE, 0.6F);
+    }
+
+    // ตรึงเป้าหมายที่กำลังคุกเข่า
+    @SubscribeEvent
+    public static void kneel(net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent e) {
+        LivingEntity t = e.getEntity();
+        if (t.level().isClientSide || KNEELING.isEmpty()) return;
+        Integer until = KNEELING.get(t.getUUID());
+        if (until == null) return;
+        int now = t.getServer().getTickCount();
+        if (now >= until || until - now > 100) { KNEELING.remove(t.getUUID()); return; }
+        t.setDeltaMovement(0, Math.min(0, t.getDeltaMovement().y), 0);
+        t.hurtMarked = true;
+        if (t instanceof Mob mob) { mob.getNavigation().stop(); mob.setTarget(null); }
+    }
+
+    private static void send(ServerPlayer to, FxPacket packet) {
+        CrimsonKing.NET.send(net.minecraftforge.network.PacketDistributor.PLAYER.with(() -> to), packet);
+    }
+
+    // ส่งพาร์ติเคิลแบบมองเห็นได้ไกลเกิน 32 บล็อก
+    private static <T extends net.minecraft.core.particles.ParticleOptions> void show(
+            ServerLevel l, T particle, Vec3 v, int count, double spread) {
+        for (ServerPlayer viewer : l.players())
+            l.sendParticles(viewer, particle, true, v.x, v.y, v.z, count, spread, spread, spread, 0);
     }
 
     // เส้นสายฟ้าหยักๆ แกนขาว ขอบแดง แตกกิ่งดำ
@@ -161,7 +217,7 @@ public class Skills {
     }
 
     private static void dust(ServerLevel l, DustParticleOptions d, Vec3 v, int count, double spread) {
-        l.sendParticles(d, v.x, v.y, v.z, count, spread, spread, spread, 0);
+        show(l, d, v, count, spread);
     }
 
     private static List<LivingEntity> targets(ServerPlayer p, Vec3 c, double r) {

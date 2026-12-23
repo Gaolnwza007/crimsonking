@@ -6,3 +6,9 @@ modId="crimsonking"
 version="1.0.0"
 displayName="Crimson King Blade"
 description="A custom sword with three lightning skills."
+[[dependencies.crimsonking]]
+modId="aaa_particles"
+mandatory=true
+versionRange="[1.4,2.0)"
+ordering="NONE"
+side="BOTH"
