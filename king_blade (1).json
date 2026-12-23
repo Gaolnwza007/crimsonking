@@ -1,0 +1,3 @@
+{"type":"minecraft:crafting_shaped","pattern":[" S "," R "," N "],
+"key":{"S":{"item":"minecraft:nether_star"},"R":{"item":"minecraft:redstone_block"},"N":{"item":"minecraft:netherite_sword"}},
+"result":{"item":"crimsonking:king_blade"}}

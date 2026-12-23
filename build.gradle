@@ -13,3 +13,13 @@ dependencies {
 }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 jar.finalizedBy 'reobfJar'
+repositories {
+    maven {
+        name = 'ChloeMaven'
+        url = 'https://maven.chloeprime.cn:4080/releases/'
+        content { includeGroup('mod.chloeprime') }
+    }
+}
+dependencies {
+    implementation fg.deobf('mod.chloeprime:aaa-particles-forge:1.20.1-1.4.11')
+}
